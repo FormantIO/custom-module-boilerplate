@@ -1,36 +1,94 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Formant Custom Module Boilerplate
 
-## Getting Started
+A starter template for building custom modules that embed in [Formant](https://formant.io) views. Built with Next.js, TypeScript, Tailwind CSS, and the `@formant/data-sdk`.
 
-First, run the development server:
+Out of the box, this module connects to Formant, retrieves the current device from the view context, and displays its ID and name. Use it as a starting point for your own custom module.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## How It Works
+
+When embedded in a Formant view, the dashboard passes authentication and device context to the module via `postMessage`. The module uses:
+
+- `Authentication.waitTilAuthenticated()` — receives auth from the Formant dashboard
+- `Fleet.getCurrentDevice()` — gets the device selected in the view
+
+For local development, it falls back to credential-based login via environment variables.
+
+## Prerequisites
+
+- Node.js 18+
+- npm
+- A Formant account
+
+## Local Development
+
+1. **Clone the repo**
+
+   ```bash
+   git clone https://github.com/FormantIO/custom-module-boilerplate.git
+   cd custom-module-boilerplate
+   npm install
+   ```
+
+2. **Set up environment variables**
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+   Fill in your Formant email and password in `.env.local`. These are only used for local development — in production, the Formant dashboard handles auth automatically.
+
+3. **Start the dev server**
+
+   ```bash
+   npm run dev
+   ```
+
+4. Open [http://localhost:3000](http://localhost:3000). You should see a device picker and the selected device's ID and name.
+
+## Deploy to Vercel
+
+1. Push your repo to GitHub
+2. Import the repo in [Vercel](https://vercel.com/new)
+3. Deploy with default settings (Vercel auto-detects Next.js)
+4. No environment variables needed — auth is handled by the Formant dashboard when embedded
+
+## Add to Formant
+
+1. Go to your Formant organization settings
+2. Navigate to **Custom modules**
+3. Create a new module:
+   - **Name**: Your module name
+   - **URL**: `https://your-app.vercel.app` (include `https://`)
+   - **Embedded**: Enabled
+4. Go to a view, add your custom module, and it will load inside the view with the device context
+
+> **Important**: The URL must include `https://` — without it, Formant won't be able to load the module.
+
+## Project Structure
+
+```
+├── app/
+│   ├── layout.tsx          # Root layout with fonts and metadata
+│   ├── page.tsx            # Entry point — dynamically imports DeviceInfo
+│   └── globals.css         # Tailwind + global styles
+├── components/
+│   └── DeviceInfo.tsx      # Main module component — start customizing here
+├── next.config.mjs         # Configured with iframe-friendly headers
+├── .env.example            # Template for local dev credentials
+└── package.json
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Customizing
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The main file to edit is `components/DeviceInfo.tsx`. It gives you:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `device.id` — the Formant device ID from the view context
+- `device.name` — the device name
 
-## Learn More
+From there, use the `@formant/data-sdk` to fetch telemetry, send commands, query events, or anything else your module needs. See the [data-sdk docs](https://github.com/FormantIO/toolkit/tree/master/packages/data-sdk) for the full API.
 
-To learn more about Next.js, take a look at the following resources:
+## Key Details
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **SSR is disabled** for the module component (`dynamic` import with `ssr: false`) because `@formant/data-sdk` requires the browser
+- **iframe headers** are configured in `next.config.mjs` (`X-Frame-Options` and `Content-Security-Policy`) so Formant can embed the module
+- **Two auth modes**: credential login (local dev via env vars) and embedded auth (production via Formant dashboard `postMessage`)
